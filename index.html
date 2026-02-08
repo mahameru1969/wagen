@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhatsApp Broadcast</title>
+  <style>
+    :root { font-size: 17px; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, Arial, sans-serif; background:#e5ddd5; margin:0; min-height:100vh; }
+    .container { width:100%; padding:16px; }
+    .card { background:#fff; border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:0 3px 10px rgba(0,0,0,0.15); }
+    h2 { color:#075e54; font-size:1.1rem; margin:0 0 12px; }
+    textarea { width:100%; padding:14px; margin-top:8px; border-radius:10px; border:1px solid #ccc; font-size:1rem; min-height:120px; }
+    .chips { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+    .chip { background:#25d366; color:#fff; padding:8px 14px; border-radius:999px; font-size:0.9rem; font-weight:500; cursor:pointer; }
+    .chip:active { background:#128c7e; }
+    .actions { display:flex; flex-direction:column; gap:8px; align-items:center; }
+    .btn-row { display:flex; flex-direction:column; gap:8px; width:100%; }
+    button { border:none; padding:14px; border-radius:12px; font-size:1rem; font-weight:600; cursor:pointer; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; }
+    button:active { transform:scale(0.98); }
+    #start { background:#25d366; color:#fff; }
+    #reset { background:#f39c12; color:#fff; }
+    #resetData { background:#e74c3c; color:#fff; }
+    .preview { background:#f4f4f4; padding:14px; border-radius:10px; min-height:80px; font-size:1rem; line-height:1.45; white-space:pre-wrap; }
+    .stats { text-align:center; font-size:0.95rem; font-weight:600; margin-top:8px; }
+    select { width:100%; padding:10px; border-radius:8px; border:1px solid #ccc; font-size:0.95rem; margin-bottom:10px; }
+    @media (min-width:768px){
+      body{display:flex; justify-content:center;}
+      .container{max-width:640px;}
+      .btn-row{flex-direction:row; gap:16px;}
+      button{flex:1;}
+      .stats{margin-top:12px;}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h2>Data Kontak</h2>
+      <textarea id="contacts" placeholder="Nomor,Nama,Info&#10;6281234567890,Andi,VIP"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Template Pesan</h2>
+      <div class="chips" id="chips"></div>
+      <textarea id="template" placeholder="Halo {{Nama}}, status Anda: {{Info}}. Kode unik: {{Acak}}"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Pratinjau Pesan</h2>
+      <select id="previewSelect"></select>
+      <div class="preview" id="preview">Pratinjau pesan...</div>
+    </div>
+
+    <div class="card actions">
+      <div class="btn-row">
+        <button id="start">✉️ Mulai Broadcast</button>
+        <button id="reset">🔄 Reset Broadcast</button>
+        <button id="resetData">🗑️ Reset Data</button>
+      </div>
+      <div class="stats" id="stats">Total: 0 • Terkirim: 0 • Tersisa: 0</div>
+    </div>
+  </div>
+
+<script>
+  const contactsEl=document.getElementById('contacts');
+  const templateEl=document.getElementById('template');
+  const chipsEl=document.getElementById('chips');
+  const previewEl=document.getElementById('preview');
+  const statsEl=document.getElementById('stats');
+  const startBtn=document.getElementById('start');
+  const resetBtn=document.getElementById('reset');
+  const resetDataBtn=document.getElementById('resetData');
+  const previewSelect=document.getElementById('previewSelect');
+
+  let total=0,sent=0,currentIndex=1;
+
+  contactsEl.value=localStorage.getItem('contacts')||'';
+  templateEl.value=localStorage.getItem('template')||'';
+  currentIndex=parseInt(localStorage.getItem('currentIndex')||'1',10);
+
+  function insertAtCursor(field,text){
+    const start=field.selectionStart,end=field.selectionEnd;
+    field.value=field.value.substring(0,start)+text+field.value.substring(end);
+    field.selectionStart=field.selectionEnd=start+text.length;
+    field.focus();
+  }
+
+  function generateCode(){
+    const chars='ABCDEFGHJKLMNPQRSTUVWXYZ123456789';
+    return Array.from({length:8},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
+  }
+
+  function generateChips(){
+    chipsEl.innerHTML='';
+    const lines=contactsEl.value.trim().split('\n');
+    let headers=[];
+    if(lines.length>0){
+      headers=lines[0].split(',').map(h=>h.trim());
+    }
+    const templateVars=Array.from(new Set(templateEl.value.match(/{{(.*?)}}/g)||[]))
+      .map(v=>v.replace(/[{}]/g,'').trim());
+    const allVars=Array.from(new Set([...headers,...templateVars]));
+    allVars.forEach(v=>{
+      const chip=document.createElement('div');
+      chip.className='chip';
+      chip.textContent=`{{${v}}}`;
+      chip.onclick=()=>{insertAtCursor(templateEl,chip.textContent);updatePreview();};
+      chipsEl.appendChild(chip);
+    });
+    if(!allVars.includes('Acak')){
+      const chip=document.createElement('div');
+      chip.className='chip';
+      chip.textContent='{{Acak}}';
+      chip.onclick=()=>{insertAtCursor(templateEl,chip.textContent);updatePreview();};
+      chipsEl.appendChild(chip);
+    }
+  }
+
+  function populatePreviewSelect(){
+    previewSelect.innerHTML='';
+    const lines=contactsEl.value.trim().split('\n');
+    if(lines.length<2) return;
+    for(let i=1;i<lines.length;i++){
+      const data=lines[i].split(',');
+      const option=document.createElement('option');
+      option.value=i;
+      option.textContent=`${i}. ${data[1]||'Tanpa Nama'} (${data[0]})`;
+      previewSelect.appendChild(option);
+    }
+    previewSelect.value=Math.min(currentIndex,lines.length-1);
+  }
+
+  previewSelect.addEventListener('change',()=>{
+    currentIndex=parseInt(previewSelect.value,10);
+    updatePreview();updateStats();
+  });
+
+  function updatePreview(){
+    const lines=contactsEl.value.trim().split('\n');
+    if(lines.length<2){previewEl.textContent='Masukkan data kontak minimal 1 baris.';return;}
+    const headers=lines[0].split(',');
+    const data=lines[currentIndex].split(',');
+    let msg=templateEl.value;
+    headers.forEach((h,i)=>{
+      const regex=new RegExp('{{'+h.trim()+'}}','g');
+      msg=msg.replace(regex,data[i]||'');
+    });
+    msg=msg.replace(/{{Acak}}/g,generateCode());
+    previewEl.textContent=msg;
+  }
+
+  function updateStats(){
+    const lines=contactsEl.value.trim().split('\n');
+    total=lines.length-1;
+    sent=currentIndex-1;
+    const tersisa=total-sent;
+    statsEl.textContent=`Total: ${total} • Terkirim: ${sent} • Tersisa: ${tersisa}`;
+  }
+
+  startBtn.onclick=()=>{
+    const lines=contactsEl.value.trim().split('\n');
+    if(lines.length<2) return alert('Masukkan data kontak!');
+    if(currentIndex>=lines.length){alert('Broadcast selesai!');return;}
+    const headers=lines[0].split(',');
+    const data=lines[currentIndex].split(',');
+    let msg=templateEl.value;
+    headers.forEach((h,idx)=>{
+      const regex=new RegExp('{{'+h.trim()+'}}','g');
+      msg=msg.replace(regex,data[idx]||'');
+    });
+    msg=msg.replace(/{{Acak}}/g,generateCode());
+    const nomor=data[0].replace(/\D/g,'');
+    const url=`https://wa.me/${nomor}?text=${encodeURIComponent(msg)}`;
+    window.open(url,'_blank');
+    currentIndex++;
+    localStorage.setItem('currentIndex',currentIndex);
+    updateStats();
+    updatePreview();
+    populatePreviewSelect();
+  };
+
+  resetBtn.onclick=()=>{
+    currentIndex=1;
+    localStorage.setItem('currentIndex',currentIndex);
+    updateStats();
+    updatePreview();
+    populatePreviewSelect();
+  };
+
+  resetDataBtn.onclick=()=>{
+    if(confirm("Hapus semua data kontak & template?")){
+      contactsEl.value="";
+      templateEl.value="";
+      currentIndex=1;
+      localStorage.removeItem('contacts');
+      localStorage.removeItem('template');
+      localStorage.removeItem('currentIndex');
+      generateChips();
+      updatePreview();
+      updateStats();
+      populatePreviewSelect();
+    }
+  };
+
+  contactsEl.addEventListener('input',()=>{
+    localStorage.setItem('contacts',contactsEl.value);
+    currentIndex=1;
+    localStorage.setItem('currentIndex',currentIndex);
+    generateChips();
+    updatePreview();
+    updateStats();
+    populatePreviewSelect();
+  });
+
+  templateEl.addEventListener('input',()=>{
+    localStorage.setItem('template',templateEl.value);
+    generateChips();
+    updatePreview();
+  });
+
+  // Inisialisasi awal
+  generateChips();
+  updatePreview();
+  updateStats();
+  populatePreviewSelect();
+</script>
+</body>
+</html>
