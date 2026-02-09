@@ -64,167 +64,176 @@
   </div>
 
 <script>
-  const contactsEl=document.getElementById('contacts');
-  const templateEl=document.getElementById('template');
-  const chipsEl=document.getElementById('chips');
-  const previewEl=document.getElementById('preview');
-  const statsEl=document.getElementById('stats');
-  const startBtn=document.getElementById('start');
-  const resetBtn=document.getElementById('reset');
-  const resetDataBtn=document.getElementById('resetData');
-  const previewSelect=document.getElementById('previewSelect');
+const contactsEl = document.getElementById('contacts');
+const templateEl = document.getElementById('template');
+const chipsEl = document.getElementById('chips');
+const previewEl = document.getElementById('preview');
+const statsEl = document.getElementById('stats');
+const startBtn = document.getElementById('start');
+const resetBtn = document.getElementById('reset');
+const resetDataBtn = document.getElementById('resetData');
+const previewSelect = document.getElementById('previewSelect');
 
-  let total=0,sent=0,currentIndex=1;
+let total = 0, sent = 0, currentIndex = 1;
 
-  contactsEl.value=localStorage.getItem('contacts')||'';
-  templateEl.value=localStorage.getItem('template')||'';
-  currentIndex=parseInt(localStorage.getItem('currentIndex')||'1',10);
+contactsEl.value = localStorage.getItem('contacts') || '';
+templateEl.value = localStorage.getItem('template') || '';
+currentIndex = parseInt(localStorage.getItem('currentIndex') || '1', 10);
 
-  function insertAtCursor(field,text){
-    const start=field.selectionStart,end=field.selectionEnd;
-    field.value=field.value.substring(0,start)+text+field.value.substring(end);
-    field.selectionStart=field.selectionEnd=start+text.length;
-    field.focus();
-  }
+function insertAtCursor(field, text) {
+  const start = field.selectionStart, end = field.selectionEnd;
+  field.value = field.value.substring(0, start) + text + field.value.substring(end);
+  field.selectionStart = field.selectionEnd = start + text.length;
+  field.focus();
+}
 
-  function generateCode(){
-    const chars='ABCDEFGHJKLMNPQRSTUVWXYZ123456789';
-    return Array.from({length:8},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
-  }
+function generateCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ123456789';
+  return Array.from({length:8}, () => chars[Math.floor(Math.random()*chars.length)]).join('');
+}
 
-  function generateChips(){
-    chipsEl.innerHTML='';
-    const lines=contactsEl.value.trim().split('\n');
-    let headers=[];
-    if(lines.length>0){
-      headers=lines[0].split(',').map(h=>h.trim());
-    }
-    const templateVars=Array.from(new Set(templateEl.value.match(/{{(.*?)}}/g)||[]))
-      .map(v=>v.replace(/[{}]/g,'').trim());
-    const allVars=Array.from(new Set([...headers,...templateVars]));
-    allVars.forEach(v=>{
-      const chip=document.createElement('div');
-      chip.className='chip';
-      chip.textContent=`{{${v}}}`;
-      chip.onclick=()=>{insertAtCursor(templateEl,chip.textContent);updatePreview();};
-      chipsEl.appendChild(chip);
-    });
-    if(!allVars.includes('Acak')){
-      const chip=document.createElement('div');
-      chip.className='chip';
-      chip.textContent='{{Acak}}';
-      chip.onclick=()=>{insertAtCursor(templateEl,chip.textContent);updatePreview();};
-      chipsEl.appendChild(chip);
-    }
-  }
+function generateChips() {
+  chipsEl.innerHTML = '';
+  const lines = contactsEl.value.trim().split('\n');
+  let headers = lines.length ? lines[0].split(',').map(h=>h.trim()) : [];
+  const templateVars = Array.from(new Set(templateEl.value.match(/{{(.*?)}}/g)||[])).map(v=>v.replace(/[{}]/g,'').trim());
+  const allVars = Array.from(new Set([...headers, ...templateVars]));
 
-  function populatePreviewSelect(){
-    previewSelect.innerHTML='';
-    const lines=contactsEl.value.trim().split('\n');
-    if(lines.length<2) return;
-    for(let i=1;i<lines.length;i++){
-      const data=lines[i].split(',');
-      const option=document.createElement('option');
-      option.value=i;
-      option.textContent=`${i}. ${data[1]||'Tanpa Nama'} (${data[0]})`;
-      previewSelect.appendChild(option);
-    }
-    previewSelect.value=Math.min(currentIndex,lines.length-1);
-  }
-
-  previewSelect.addEventListener('change',()=>{
-    currentIndex=parseInt(previewSelect.value,10);
-    updatePreview();updateStats();
+  allVars.forEach(v => {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.textContent = `{{${v}}}`;
+    chip.onclick = () => { insertAtCursor(templateEl, chip.textContent); updatePreview(); };
+    chipsEl.appendChild(chip);
   });
 
-  function updatePreview(){
-    const lines=contactsEl.value.trim().split('\n');
-    if(lines.length<2){previewEl.textContent='Masukkan data kontak minimal 1 baris.';return;}
-    const headers=lines[0].split(',');
-    const data=lines[currentIndex].split(',');
-    let msg=templateEl.value;
-    headers.forEach((h,i)=>{
-      const regex=new RegExp('{{'+h.trim()+'}}','g');
-      msg=msg.replace(regex,data[i]||'');
-    });
-    msg=msg.replace(/{{Acak}}/g,generateCode());
-    previewEl.textContent=msg;
+  if(!allVars.includes('Acak')) {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.textContent = '{{Acak}}';
+    chip.onclick = () => { insertAtCursor(templateEl, chip.textContent); updatePreview(); };
+    chipsEl.appendChild(chip);
   }
+}
 
-  function updateStats(){
-    const lines=contactsEl.value.trim().split('\n');
-    total=lines.length-1;
-    sent=currentIndex-1;
-    const tersisa=total-sent;
-    statsEl.textContent=`Total: ${total} • Terkirim: ${sent} • Tersisa: ${tersisa}`;
+function populatePreviewSelect() {
+  previewSelect.innerHTML = '';
+  const lines = contactsEl.value.trim().split('\n');
+  if(lines.length < 2) return;
+  for(let i = 1; i < lines.length; i++){
+    const data = lines[i].split(',');
+    const option = document.createElement('option');
+    option.value = i;
+    option.textContent = `${i}. ${data[1]||'Tanpa Nama'} (${data[0]})`;
+    previewSelect.appendChild(option);
   }
+  previewSelect.value = Math.min(currentIndex, lines.length - 1);
+}
 
-  startBtn.onclick=()=>{
-    const lines=contactsEl.value.trim().split('\n');
-    if(lines.length<2) return alert('Masukkan data kontak!');
-    if(currentIndex>=lines.length){alert('Broadcast selesai!');return;}
-    const headers=lines[0].split(',');
-    const data=lines[currentIndex].split(',');
-    let msg=templateEl.value;
-    headers.forEach((h,idx)=>{
-      const regex=new RegExp('{{'+h.trim()+'}}','g');
-      msg=msg.replace(regex,data[idx]||'');
-    });
-    msg=msg.replace(/{{Acak}}/g,generateCode());
-    const nomor=data[0].replace(/\D/g,'');
-    const url=`whatsapp://send/?phone=${nomor}&text=${encodeURIComponent(msg)}`;
-    window.open(url,'_blank');
-    currentIndex++;
-    localStorage.setItem('currentIndex',currentIndex);
-    updateStats();
-    updatePreview();
-    populatePreviewSelect();
-  };
+previewSelect.addEventListener('change', () => {
+  currentIndex = parseInt(previewSelect.value, 10);
+  updatePreview();
+  updateStats();
+});
 
-  resetBtn.onclick=()=>{
-    currentIndex=1;
-    localStorage.setItem('currentIndex',currentIndex);
-    updateStats();
-    updatePreview();
-    populatePreviewSelect();
-  };
+function updatePreview() {
+  const lines = contactsEl.value.trim().split('\n');
+  if(lines.length < 2){ previewEl.textContent = 'Masukkan data kontak minimal 1 baris.'; return; }
+  const headers = lines[0].split(',');
+  const data = lines[currentIndex].split(',');
+  let msg = templateEl.value;
+  headers.forEach((h,i) => {
+    const regex = new RegExp('{{'+h.trim()+'}}','g');
+    msg = msg.replace(regex, data[i]||'');
+  });
+  msg = msg.replace(/{{Acak}}/g, generateCode());
+  previewEl.textContent = msg;
+}
 
-  resetDataBtn.onclick=()=>{
-    if(confirm("Hapus semua data kontak & template?")){
-      contactsEl.value="";
-      templateEl.value="";
-      currentIndex=1;
-      localStorage.removeItem('contacts');
-      localStorage.removeItem('template');
-      localStorage.removeItem('currentIndex');
-      generateChips();
-      updatePreview();
-      updateStats();
-      populatePreviewSelect();
-    }
-  };
+function updateStats() {
+  const lines = contactsEl.value.trim().split('\n');
+  total = lines.length - 1;
+  sent = currentIndex - 1;
+  const tersisa = total - sent;
+  statsEl.textContent = `Total: ${total} • Terkirim: ${sent} • Tersisa: ${tersisa}`;
+}
 
-  contactsEl.addEventListener('input',()=>{
-    localStorage.setItem('contacts',contactsEl.value);
-    currentIndex=1;
-    localStorage.setItem('currentIndex',currentIndex);
+// === Tombol Mulai Broadcast dengan fallback ===
+startBtn.onclick = () => {
+  const lines = contactsEl.value.trim().split('\n');
+  if(lines.length < 2) return alert('Masukkan data kontak!');
+  if(currentIndex >= lines.length){ alert('Broadcast selesai!'); return; }
+
+  const headers = lines[0].split(',');
+  const data = lines[currentIndex].split(',');
+  let msg = templateEl.value;
+  headers.forEach((h,idx) => {
+    const regex = new RegExp('{{'+h.trim()+'}}','g');
+    msg = msg.replace(regex, data[idx]||'');
+  });
+  msg = msg.replace(/{{Acak}}/g, generateCode());
+
+  const nomor = data[0].replace(/\D/g, '');
+  const appUrl = `whatsapp://send/?phone=${nomor}&text=${encodeURIComponent(msg)}`;
+  const webUrl = `https://wa.me/${nomor}?text=${encodeURIComponent(msg)}`;
+
+  // Coba buka WhatsApp App
+  window.location.href = appUrl;
+
+  // Jika gagal (app tidak terinstall), fallback ke WhatsApp Web
+  setTimeout(()=>{ window.open(webUrl,'_blank'); }, 1000);
+
+  currentIndex++;
+  localStorage.setItem('currentIndex', currentIndex);
+  updateStats();
+  updatePreview();
+  populatePreviewSelect();
+};
+
+resetBtn.onclick = () => {
+  currentIndex = 1;
+  localStorage.setItem('currentIndex', currentIndex);
+  updateStats();
+  updatePreview();
+  populatePreviewSelect();
+};
+
+resetDataBtn.onclick = () => {
+  if(confirm("Hapus semua data kontak & template?")){
+    contactsEl.value = "";
+    templateEl.value = "";
+    currentIndex = 1;
+    localStorage.removeItem('contacts');
+    localStorage.removeItem('template');
+    localStorage.removeItem('currentIndex');
     generateChips();
     updatePreview();
     updateStats();
     populatePreviewSelect();
-  });
+  }
+};
 
-  templateEl.addEventListener('input',()=>{
-    localStorage.setItem('template',templateEl.value);
-    generateChips();
-    updatePreview();
-  });
-
-  // Inisialisasi awal
+contactsEl.addEventListener('input', () => {
+  localStorage.setItem('contacts', contactsEl.value);
+  currentIndex = 1;
+  localStorage.setItem('currentIndex', currentIndex);
   generateChips();
   updatePreview();
   updateStats();
   populatePreviewSelect();
+});
+
+templateEl.addEventListener('input', () => {
+  localStorage.setItem('template', templateEl.value);
+  generateChips();
+  updatePreview();
+});
+
+// Inisialisasi awal
+generateChips();
+updatePreview();
+updateStats();
+populatePreviewSelect();
 </script>
 </body>
 </html>
