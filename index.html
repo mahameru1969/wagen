@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WhatsApp Broadcast</title>
+  <title>WhatsApp Broadcast Generator</title>
   <style>
     :root { font-size: 17px; }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -172,7 +172,7 @@
     });
     msg=msg.replace(/{{Acak}}/g,generateCode());
     const nomor=data[0].replace(/\D/g,'');
-    const url=`whatsapp://send/?phone=${nomor}?text=${encodeURIComponent(msg)}`;
+    const url=`whatsapp://send/?phone=${nomor}&text=${encodeURIComponent(msg)}`;
     window.open(url,'_blank');
     currentIndex++;
     localStorage.setItem('currentIndex',currentIndex);
